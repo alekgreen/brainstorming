@@ -18,7 +18,7 @@ export function suggestions(value: string, roster: string[]): string[] {
 
 function completions(value: string, roster: string[]) {
   if (/^\/\w*$/.test(value)) {
-    return ["/help", "/tools", "/decide", "/budget", "/continue", "/quit"]
+    return ["/help", "/work", "/tools", "/decide", "/budget", "/continue", "/quit"]
       .filter(cmd => cmd.startsWith(value) && cmd !== value);
   }
   return suggestions(value, roster).map(name => "@" + name);

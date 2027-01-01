@@ -1,3 +1,4 @@
+import { agyWork } from "./agy-work.js";
 import { spawn as nodeSpawn } from "node:child_process";
 import readline from "node:readline";
 import { Readable } from "node:stream";
@@ -174,6 +175,8 @@ export class AntigravityAdapter implements AgentAdapter {
         case "step_update": {
           const s = ev.step_update ?? {};
           const stepType = s.step_type as string | undefined;
+          const update = agyWork(s);
+          if (update) push(update);
           if (stepType === "agent_response" && typeof s.text_delta === "string" && s.text_delta) {
             push({ type: "text-delta", text: s.text_delta });
           } else if (stepType === "tool_call") {
@@ -182,7 +185,8 @@ export class AntigravityAdapter implements AgentAdapter {
               activity: {
                 kind: "tool",
                 title: (s.tool_name as string) ?? "tool call",
-                status: s.state === "DONE" ? "ok" : "running",
+                status: ["DONE", "COMPLETED", "SUCCESS"].includes(String(s.state)) ? "ok" :
+                  ["ERROR", "FAILED", "CANCELLED"].includes(String(s.state)) ? "failed" : "running",
               },
             });
           }

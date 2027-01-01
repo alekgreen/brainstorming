@@ -4,7 +4,8 @@ import { mouseDelta } from "./mouse.js";
 import { parseMentions, resolveTargets, type ChatMessage, type PermissionDecision, type Room } from "@brainstorming/core";
 import { useRoom, type PermissionPrompt } from "./use-room.js";
 import { feedRows, Transcript } from "./components/transcript.js";
-import { StatusBar, Team } from "./components/status-bar.js";
+import { Team } from "./components/team.js";
+import { StatusBar } from "./components/status-bar.js";
 import { ChatInput } from "./components/chat-input.js";
 import { PermissionCard } from "./components/permission-card.js";
 import { HELP_TEXT, parseCommand } from "./commands.js";
@@ -25,6 +26,7 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
   const [localNotice, setLocalNotice] = useState<string | null>(null);
   const [answered, setAnswered] = useState<PermissionPrompt[]>([]);
   const [showTools, setShowTools] = useState(verbose);
+  const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState("");
   const activeCard = view.permissions.find(p => !answered.includes(p)) ?? null;
   useEffect(() => {
@@ -36,7 +38,8 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
   const explicit = parseMentions(draft, room.roster);
   const targets = resolveTargets({ mentions: explicit, roster: room.roster });
   const wide = width >= 104 && height >= 23;
-  const feedWidth = width - (wide ? 26 : 0);
+  const panelWidth = Math.min(50, Math.max(34, Math.floor(width * 0.32)));
+  const feedWidth = width - (wide ? panelWidth : 0);
   const inputExtra = Math.min(2, draft.split("\n").length - 1);
   const gap = height >= 14 ? 1 : 0;
   const feedHeight = Math.max(3, height - 7 - inputExtra - gap);
@@ -66,6 +69,10 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
       else if (input === "r" || key.escape) answer(activeCard, "deny");
       return;
     }
+    if (expanded) {
+      if (key.escape) setExpanded(false);
+      return;
+    }
     const wheel = mouseDelta(input);
     if (wheel !== undefined) {
       if (wheel) scroll(wheel);
@@ -88,6 +95,7 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
     switch (cmd.kind) {
       case "quit": exit(); break;
       case "help": setLocalNotice(HELP_TEXT); break;
+      case "work": setExpanded(current => !current); break;
       case "tools":
         setShowTools(!showTools);
         setLocalNotice(showTools ? "Команды скрыты" : "Команды видны");
@@ -108,6 +116,7 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
           setLocalNotice("Нет участников");
           return false;
         }
+        setExpanded(false);
         void room.sendUserMessage(cmd.content);
     }
     return true;
@@ -120,14 +129,15 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
     {activeCard ? <PermissionCard key={activeCard.agent + activeCard.request.id}
       prompt={activeCard} width={width} height={height - 3} /> : <>
       <Box marginBottom={gap}>
-        <Transcript rows={rows} width={feedWidth} height={feedHeight} anchor={anchor} />
-        {wide && <Team statuses={view.statuses} targets={targets} height={feedHeight} />}
+        {!expanded && <Transcript rows={rows} width={feedWidth} height={feedHeight} anchor={anchor} />}
+        {(wide || expanded) && <Team view={view} targets={targets} height={feedHeight}
+          width={expanded ? width : panelWidth} expanded={expanded} />}
       </Box>
       <Text color={notice ? "yellow" : slate} wrap="truncate-end">
         {anchor !== null ? "↓ К последним · End или Esc" : notice ??
-          (wide ? "  Enter отправить   Ctrl+J новая строка   Ctrl+U очистить   /tools журнал" : "→ " + targetLabel + "   ·   /help")}
+          (wide ? "  Enter отправить   Ctrl+J новая строка   Ctrl+U очистить   /tools журнал" : "→ " + targetLabel + "   ·   /work задачи   ·   /help")}
       </Text>
     </>}
-    <ChatInput readingHistory={anchor !== null} disabled={!!activeCard} roster={room.roster} width={width} onSubmit={handleSubmit} onChange={setDraft} />
+    <ChatInput readingHistory={expanded || anchor !== null} disabled={!!activeCard} roster={room.roster} width={width} onSubmit={handleSubmit} onChange={setDraft} />
   </Box>;
 }

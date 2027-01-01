@@ -140,3 +140,16 @@ describe("ClaudeAdapter", () => {
     ]);
   });
 });
+
+it("tracks agent tasks without treating shell jobs as agents", async () => {
+  const queryFn: ClaudeQueryFn = async function* () {
+    yield {type:"system",subtype:"task_started",task_id:"s",task_type:"local_bash"};
+    yield {type:"system",subtype:"task_started",task_id:"a",subagent_type:"reviewer"};
+    yield {type:"system",subtype:"task_notification",task_id:"a",status:"failed"};
+    yield {type:"result",subtype:"success",result:"ok"};
+  };
+  const room = new Room({transcript:new TranscriptStore(),adapters:[new ClaudeAdapter("claude",{queryFn})]});
+  await room.start(CTX);
+  await room.sendUserMessage("go");
+  expect([...room.work.get("claude")!.children.values()]).toEqual([{id:"a",name:"reviewer",status:"failed"}]);
+});

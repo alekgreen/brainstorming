@@ -31,32 +31,3 @@ export function StatusBar({ title, statuses, wide, count, width }: {
         </Text>)}</Text>}
   </Box>;
 }
-
-export function Team({ statuses, targets, height }: {
-  statuses: Roster; targets: string[]; height: number;
-}) {
-  return <Box width={26} height={height} flexDirection="column" paddingX={1}
-    borderStyle="single" borderColor={edge} borderTop={false} borderBottom={false} borderRight={false}>
-    <Text color={slate} bold>УЧАСТНИКИ   {statuses.size}</Text>
-    <Box flexDirection="column" marginTop={1}>
-      {[...statuses].map(([name, status]) =>
-        <Box key={name} justifyContent="space-between">
-          <Text color={authorColor(name)} bold>{icons[status]} {name}</Text>
-          <Text color={status === "idle" ? slate : "yellow"}>{labels[status]}</Text>
-        </Box>)}
-    </Box>
-    <Box flexDirection="column" marginTop={1}>
-      <Text color={slate} bold>КОМУ</Text>
-      <Text color={mint}>{!targets.length ? "—" : targets.length === statuses.size
-        ? "Всем" : targets.map(n => "@" + n).join(" ")}</Text>
-    </Box>
-    {height >= statuses.size + 14 && <Box flexGrow={1} justifyContent="flex-end" flexDirection="column">
-      <Text color={slate} bold>КЛАВИШИ</Text>
-      <Text>PgUp/Dn  <Text color={slate}>лента</Text></Text>
-      <Text>↑ ↓      <Text color={slate}>ввод</Text></Text>
-      <Text>Tab      <Text color={slate}>дополнить</Text></Text>
-      <Text>Esc      <Text color={slate}>остановить</Text></Text>
-      <Text>/help    <Text color={slate}>команды</Text></Text>
-    </Box>}
-  </Box>;
-}

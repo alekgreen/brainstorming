@@ -18,6 +18,7 @@ interface Script {
   finalText?: string;
   approval?: "command" | "file";
   command?: boolean;
+  notifications?: Json[];
   error?: string;
 }
 
@@ -32,6 +33,7 @@ function fakeCodex(script: Script) {
   const emit = (m: Json) => queueMicrotask(() => cb?.(m)); // async, like real stdio
 
   function finishTurn() {
+    for (const event of script.notifications ?? []) emit(event);
     if (script.command)
       emit({
         jsonrpc: "2.0",
@@ -83,7 +85,7 @@ function fakeCodex(script: Script) {
       state.closed = true;
     },
   });
-  return { connect, state };
+  return { connect, state, emit };
 }
 
 function addressed(content: string): ChatMessage {
@@ -202,4 +204,43 @@ it("routes session approval through Codex without auto-accepting other actions",
   await adapter.start(CTX);
   await drain(adapter.prompt(INPUT, new AbortController().signal), "allow-session");
   expect(state.approvalDecision).toBe("acceptForSession");
+});
+
+it("tracks child threads independently, including completion after the parent's answer", async () => {
+  const item = (item: Json) => ({ method: "item/completed", params: { threadId: "thr-1", item } });
+  const { connect, emit } = fakeCodex({ finalText: "parent answer", notifications: [
+    item({type: "collabAgentToolCall", tool: "spawnAgent", receiverThreadIds: ["child"], status: "completed", agentsStates: {}}),
+    item({type: "subAgentActivity", kind: "started", agentPath: "/root/reviewer", agentThreadId: "child"}),
+    {method: "item/agentMessage/delta", params: {threadId: "child", delta: "private child text"}},
+    {method: "turn/completed", params: {threadId: "unrelated"}},
+  ] });
+  const adapter = new CodexAdapter("codex", {connect});
+  const room = new Room({ transcript: new TranscriptStore(), adapters: [adapter] });
+  await room.start(CTX);
+  await room.sendUserMessage("review");
+  expect(room.work.get("codex")?.children.get("child")).toEqual({
+    id: "child", name: "reviewer", status: "running",
+  });
+  expect(room.transcript.all().map(m => m.content)).toEqual(["review", "parent answer"]);
+  emit({method:"turn/completed", params:{threadId:"child",turn:{status:"completed"}}});
+  await Promise.resolve();
+  expect(room.work.get("codex")?.children.get("child")?.status).toBe("done");
+  expect(room.work.get("codex")?.children.size).toBe(1);
+});
+
+it("shows a live plan and a safe executable label before command completion", async () => {
+  const command = {id: "cmd1", type: "commandExecution", command: "/bin/bash -lc 'pnpm test --token=private'"};
+  const { connect } = fakeCodex({finalText: "done", notifications: [
+    {method:"turn/plan/updated",params:{plan:[{step:"Проверяю сборку",status:"inProgress"}]}},
+    {method:"item/started",params:{item:command}},
+    {method:"item/completed",params:{item:{...command,exitCode:0}}},
+  ]});
+  const adapter = new CodexAdapter("codex", {connect});
+  await adapter.start(CTX);
+  const events = await drain(adapter.prompt(INPUT, new AbortController().signal));
+  expect(events.slice(0, 3)).toEqual([
+    {type: "task", label: "Проверяю сборку"},
+    {type: "operation", id: "cmd1", label: "Запуск · pnpm"},
+    {type: "operation", id: "cmd1"},
+  ]);
 });

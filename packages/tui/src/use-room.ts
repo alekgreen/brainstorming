@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type {
   AgentStatus,
+  AgentWork,
   ChatMessage,
   PermissionDecision,
   PermissionRequest,
@@ -14,6 +15,7 @@ export interface PermissionPrompt {
 }
 
 export interface RoomView {
+  work: ReadonlyMap<string, AgentWork>;
   messages: ChatMessage[];
   live: ReadonlyMap<string, string>;
   statuses: ReadonlyMap<string, AgentStatus>;
@@ -23,6 +25,7 @@ export interface RoomView {
 
 /** Subscribe to RoomEvents and project them into immutable view state. */
 export function useRoom(room: Room): RoomView {
+  const [work, setWork] = useState(() => new Map(room.work));
   const [messages, setMessages] = useState<ChatMessage[]>([...room.transcript.all()]);
   const [live, setLive] = useState<ReadonlyMap<string, string>>(new Map());
   const [statuses, setStatuses] = useState<ReadonlyMap<string, AgentStatus>>(
@@ -34,6 +37,9 @@ export function useRoom(room: Room): RoomView {
   useEffect(() => {
     return room.on((ev) => {
       switch (ev.type) {
+        case "work":
+          setWork(prev => new Map(prev).set(ev.agent, ev.work));
+          break;
         case "message":
           // Re-read the transcript (the source of truth) so no message is lost
           // even if an earlier event fired before this listener registered.
@@ -79,7 +85,7 @@ export function useRoom(room: Room): RoomView {
     });
   }, [room]);
 
-  return { messages, live, statuses, permissions, notice };
+  return { work, messages, live, statuses, permissions, notice };
 }
 
 /** Remove an answered permission from the queue (used by App). */

@@ -183,3 +183,27 @@ describe("AntigravityAdapter", () => {
     ]);
   });
 });
+
+it("shows reported subagent names, steps and independent completion", async () => {
+  const step = (s: object) => JSON.stringify({event:"step_update",step_update:s});
+  const { spawn } = fakeAgy({lines:[
+    step({step_type:"tool_call",tool_name:"update_steps",tool_input:{Steps:[{Status:"IN_PROGRESS",Description:"Checking audio"}]},state:"DONE"}),
+    step({step_type:"tool_call",tool_name:"invoke_subagent",subagent_id:"a1",tool_input:{Role:"Audio"},state:"RUNNING"}),
+    step({step_type:"tool_call",tool_name:"invoke_subagent",subagent_id:"a1",state:"DONE"}),
+    step({step_type:"subagent_update",subagent_id:"a1",state:"COMPLETED"}),
+    resultLine("conv", "ok"),
+  ]});
+  const room = new Room({transcript:new TranscriptStore(), adapters:[new AntigravityAdapter("antigravity",{spawn})]});
+  const updates: string[] = [];
+  room.on(e => {
+    if (e.type === "work") updates.push(e.work.children.get("a1")?.status ?? "");
+  });
+  await room.start(CTX);
+  await room.sendUserMessage("go");
+  const view = room.work.get("antigravity")!;
+  expect(view.task).toBe("Checking audio");
+  expect(updates).toContain("running");
+  expect(updates).toContain("unknown");
+  expect(view.children.get("a1")).toEqual({id:"a1",name:"Audio",status:"done"});
+  expect(view.operations.size).toBe(0);
+});

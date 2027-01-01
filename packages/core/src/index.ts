@@ -7,3 +7,4 @@ export * from "./fake-adapter.js";
 export * from "./persona.js";
 export * from "./room.js";
 export * from "./room-store.js";
+export * from "./work.js";

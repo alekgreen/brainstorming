@@ -1,3 +1,5 @@
+import type { ChildUpdate, WorkEvent } from "./work.js";
+
 /** Message author: the human user, the system, or an agent name from the roster. */
 export type Author = "user" | "system" | (string & {});
 
@@ -41,6 +43,7 @@ export interface AdapterError {
 }
 
 export type AgentEvent =
+  | WorkEvent
   | { type: "text-delta"; text: string }
   | { type: "activity"; activity: ToolActivity }
   | {
@@ -77,6 +80,8 @@ export interface AdapterContext {
 export interface AgentAdapter {
   readonly name: string;
   readonly capabilities: { tools: boolean; steering: boolean; resume: boolean };
+  /** For adapters whose child threads can report after the parent turn. */
+  observeChildren?(report: (child: ChildUpdate) => void): void;
   start(ctx: AdapterContext): Promise<void>;
   prompt(input: PromptInput, signal: AbortSignal): AsyncIterable<AgentEvent>;
   interrupt(): Promise<void>;

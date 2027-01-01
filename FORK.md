@@ -49,3 +49,9 @@ Merge the relevant keys into the existing user config at `~/.config/brainstormin
 Codex routes approval requests to its built-in reviewer when supported. The reviewer may deny a request. Choose `user` for manual review. The new thread still uses workspace-write sandboxing and on-request approvals. The reviewer is also selected on resume.
 
 Glimmer uses noninteractive SSH and remote curl to reach llama.cpp on 127.0.0.1 port 8081. Only the configured directory enables it. When addressed, it receives conversation history, including prior chat messages. It has no file or shell tools. Keep host settings and room logs out of Git.
+
+## Live work
+
+The right panel shows each participant's current request, plan step or public progress update and active tool. A line marked ↳ belongs to the agent above it. The panel keeps live children and the latest 20 settled or unconfirmed entries per participant for this run. Use `/work` to expand the list on any screen, wheel or PgUp/PgDn to scroll and Esc to return to chat.
+
+Codex provides thread and collaboration events. Antigravity reports what its stream exposes, and Claude reports subagent tasks. A tool call may lack child metadata, and a finished launch can still have an unknown child status. An unknown status is shown as `? статус`. A shortened ID is used if no name was reported. Glimmer has no tools. The work panel does not launch agents or save child event payloads in the transcript.

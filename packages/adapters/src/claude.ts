@@ -137,6 +137,7 @@ export class ClaudeAdapter implements AgentAdapter {
       });
     };
 
+    const children = new Set<string>();
     const run = async () => {
       try {
         const q = this.#query({
@@ -158,6 +159,18 @@ export class ClaudeAdapter implements AgentAdapter {
           if (msg.type === "system" && (msg as { subtype?: string }).subtype === "init") {
             const id = (msg as { session_id?: string }).session_id;
             if (id) this.#sessionId = id;
+          } else if (msg.type === "system") {
+            const task = msg as Record<string, unknown>;
+            const id = task.task_id;
+            if (typeof id !== "string" || task.skip_transcript) continue;
+            if ((task.subtype === "task_started" || task.subtype === "task_progress") &&
+                (typeof task.subagent_type === "string" || task.task_type === "local_agent")) {
+              children.add(id);
+              push({ type: "subagent", child: { id, name: String(task.subagent_type ?? id), status: "running" } });
+            } else if (task.subtype === "task_notification" && children.delete(id)) {
+              push({ type: "subagent", child: { id, status: task.status === "completed" ? "done" :
+                task.status === "stopped" ? "stopped" : "failed" } });
+            }
           } else if (msg.type === "assistant") {
             const m = msg as { session_id?: string; message?: { content?: ClaudeContentBlock[] } };
             if (m.session_id) this.#sessionId = m.session_id;

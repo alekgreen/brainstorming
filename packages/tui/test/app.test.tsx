@@ -97,3 +97,22 @@ it("pages a long approval locally without changing chat scroll or the draft", as
   expect(lastFrame()).toContain("draft");
   unmount();
 });
+
+it("opens live work in a narrow terminal and returns to the same conversation", async () => {
+  const adapter = new FakeAdapter("codex", { defaultReply: "finished" });
+  const room = new Room({ transcript: new TranscriptStore(), adapters: [adapter] });
+  await room.start(CTX);
+  const {stdin,lastFrame,unmount} = render(<App room={room}/>);
+  await flush();
+  await room.sendUserMessage("Review files");
+  stdin.write("/work");
+  stdin.write("\r");
+  await flush();
+  expect(lastFrame()).toContain("КОМАНДА");
+  expect(lastFrame()).toContain("Review files");
+  stdin.write("\x1b");
+  await flush();
+  expect(lastFrame()).toContain("finished");
+  expect(room.transcript.length).toBe(2);
+  unmount();
+});

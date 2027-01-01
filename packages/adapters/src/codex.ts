@@ -1,3 +1,4 @@
+import { CodexChildren, operationLabel } from "./codex-work.js";
 import { spawn } from "node:child_process";
 import readline from "node:readline";
 import {
@@ -83,6 +84,11 @@ export class CodexAdapter implements AgentAdapter {
     this.#connect = opts.connect ?? this.#defaultConnect;
   }
 
+  #children = new CodexChildren();
+  observeChildren(report: NonNullable<CodexChildren["report"]>) {
+    this.#children.report = report;
+  }
+
   get sessionId(): string | undefined {
     return this.#threadId;
   }
@@ -135,7 +141,10 @@ export class CodexAdapter implements AgentAdapter {
       if (msg.error) p.reject(new Error(JSON.stringify(msg.error)));
       else p.resolve((msg.result as Json) ?? {});
     } else if (method) {
-      this.#turn?.onNotification(method, (msg.params as Json) ?? {});
+      const params = (msg.params as Json) ?? {};
+      this.#children.handle(this.#threadId, method, params);
+      if (params.threadId && params.threadId !== this.#threadId) return;
+      this.#turn?.onNotification(method, params);
     }
   }
 
@@ -223,13 +232,27 @@ export class CodexAdapter implements AgentAdapter {
 
     const onNotification = (method: string, params: Json) => {
       switch (method) {
+        case "turn/plan/updated": {
+          const step = (params.plan as Json[] | undefined)?.find(p => p.status === "inProgress");
+          if (typeof step?.step === "string") push({ type: "task", label: step.step });
+          break;
+        }
+        case "item/started": {
+          const item = params.item as Json | undefined;
+          const label = item && operationLabel(item);
+          if (label && item?.id) push({ type: "operation", id: String(item.id), label });
+          break;
+        }
         case "item/agentMessage/delta":
           push({ type: "text-delta", text: String(params.delta ?? "") });
           break;
         case "item/completed": {
           const item = params.item as Json | undefined;
           const type = item?.type as string | undefined;
-          if (type === "agentMessage") final = String(item?.text ?? final);
+          if (item?.id && operationLabel(item)) push({ type: "operation", id: String(item.id) });
+          if (type === "agentMessage" && item?.phase === "commentary") {
+            if (typeof item.text === "string") push({ type: "task", label: item.text });
+          } else if (type === "agentMessage") final = String(item?.text ?? final);
           else if (type === "commandExecution")
             push({
               type: "activity",

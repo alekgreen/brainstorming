@@ -9,6 +9,7 @@ import type {
   PermissionRequest,
 } from "./types.js";
 import { parseMentions } from "./mentions.js";
+import { updateWork, type AgentWork, type WorkEvent } from "./work.js";
 import { PASS } from "./prompt.js";
 import { resolveTargets } from "./router.js";
 import { TranscriptStore } from "./transcript.js";
@@ -22,6 +23,7 @@ export interface PendingMention {
 }
 
 export type RoomEvent =
+  | { type: "work"; agent: string; work: AgentWork }
   | { type: "message"; message: ChatMessage }
   | { type: "agent-status"; agent: string; status: AgentStatus }
   | { type: "stream-delta"; agent: string; text: string }
@@ -45,6 +47,7 @@ interface Delivery {
 export class Room {
   #transcript: TranscriptStore;
   #adapters = new Map<string, AgentAdapter>();
+  #work = new Map<string, AgentWork>();
   #cursors = new Map<string, number>();
   #listeners = new Set<(ev: RoomEvent) => void>();
   #roundBudget: number;
@@ -57,8 +60,21 @@ export class Room {
     roundBudget?: number;
   }) {
     this.#transcript = opts.transcript;
-    for (const a of opts.adapters) this.#adapters.set(a.name, a);
+    for (const a of opts.adapters) {
+      this.#adapters.set(a.name, a);
+      a.observeChildren?.(child => this.#updateWork(a.name, { type: "subagent", child }));
+    }
     this.#roundBudget = opts.roundBudget ?? 3;
+  }
+
+  get work(): ReadonlyMap<string, AgentWork> {
+    return this.#work;
+  }
+
+  #updateWork(agent: string, update: WorkEvent | {type: "idle"}) {
+    const work = updateWork(this.#work.get(agent), update);
+    this.#work.set(agent, work);
+    this.#emit({ type: "work", agent, work });
   }
 
   get roster(): string[] {
@@ -199,6 +215,8 @@ export class Room {
       );
     this.#cursors.set(agentName, snapshot.length);
 
+    const label = addressed.content.replace(/^(?:@[\w.:-]+[ ,]*)+/, "").trim();
+    this.#updateWork(agentName, { type: "task", label: label || "Ответ в чате" });
     this.#status(agentName, "thinking");
     const optionalReply = addressed.author === "user" && !parseMentions(addressed.content, this.roster).length;
     let streamed = false;
@@ -215,7 +233,16 @@ export class Room {
             streamed = true;
             break;
           }
+          case "subagent":
+          case "task":
+          case "operation":
+            this.#updateWork(agentName, ev);
+            break;
           case "activity":
+            if (ev.activity.kind === "tool") {
+              this.#updateWork(agentName, { type: "operation", id: "tool:" + ev.activity.title,
+                label: ev.activity.status === "running" ? ev.activity.title : undefined });
+            }
             this.#append(agentName, `▸ ${ev.activity.title}`, "activity", []);
             break;
           case "permission-request": {
@@ -246,6 +273,7 @@ export class Room {
       }
       return null;
     } finally {
+      this.#updateWork(agentName, { type: "idle" });
       this.#status(agentName, "idle");
     }
 
