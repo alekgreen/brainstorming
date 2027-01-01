@@ -8,17 +8,17 @@ export function PermissionCard({ prompt }: { prompt: PermissionPrompt }) {
     <Box borderStyle="double" borderColor="yellow" flexDirection="column" paddingX={1}>
       <Text>
         <Text bold color="yellow">
-          PERMISSION{" "}
+          ЗАПРОС{" "}
         </Text>
         <Text bold color={authorColor(prompt.agent)}>
           @{prompt.agent}
         </Text>
-        <Text> wants to {prompt.request.action}</Text>
+        <Text> · {prompt.request.action}</Text>
       </Text>
       <Text dimColor>{prompt.request.preview}</Text>
       <Text>
-        <Text color="green">[i]</Text> allow once <Text color="green">[o]</Text> allow similar requests this session{" "}
-        <Text color="red">[r]</Text> deny
+        <Text color="green">[i]</Text> разово <Text color="green">[o]</Text> похожие до выхода{" "}
+        <Text color="red">[r]</Text> нет
       </Text>
     </Box>
   );

@@ -5,6 +5,7 @@ export type Command =
   | { kind: "budget"; n: number }
   | { kind: "decide"; text: string }
   | { kind: "help" }
+  | { kind: "tools" }
   | { kind: "unknown"; name: string };
 
 export function parseCommand(line: string): Command {
@@ -15,6 +16,7 @@ export function parseCommand(line: string): Command {
       return { kind: "quit" };
     case "continue":
       return { kind: "continue" };
+    case "tools": return { kind: "tools" };
     case "help":
       return { kind: "help" };
     case "decide": {
@@ -33,4 +35,4 @@ export function parseCommand(line: string): Command {
 }
 
 export const HELP_TEXT =
-  "commands: /decide <text> /continue /budget N /help /quit — mention with @name or @all; ESC interrupts";
+  "/tools  /decide  /continue  /budget N  /quit  ·  PgUp/Dn лента";

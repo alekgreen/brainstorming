@@ -1,10 +1,11 @@
-const PALETTE = ["yellow", "green", "blue", "magenta", "red", "white"] as const;
-
-/** Stable color per author: user is cyan, system gray, agents from the palette. */
+export const BUILD = "0.1.2-alekgreen.2";
+export const mint = "#50E3BB";
+export const slate = "#8495AE";
+export const edge = "#475A76";
+const colors: Record<string, string> = {
+  user: "#F3C879", codex: "#71AEFF", glimmer: "#F499CD",
+  antigravity: mint, claude: "#F79A70", ollama: "#B7A3FF",
+};
 export function authorColor(name: string): string {
-  if (name === "user") return "cyan";
-  if (name === "system") return "gray";
-  let hash = 0;
-  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return PALETTE[hash % PALETTE.length];
+  return colors[name] ?? slate;
 }

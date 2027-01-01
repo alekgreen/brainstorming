@@ -1,7 +1,7 @@
 import React from "react";
 import { render } from "ink";
 import { Room, TranscriptStore } from "@brainstorming/core";
-import { App } from "@brainstorming/tui";
+import { App, BUILD } from "@brainstorming/tui";
 import { demoAdapters } from "./demo.js";
 import { loadConfig } from "./config.js";
 import { roomAgents, runLive } from "./run.js";
@@ -15,7 +15,7 @@ function argValue(flag: string): string | undefined {
 
 async function main(): Promise<void> {
   if (args.includes("--version") || args.includes("-v")) {
-    console.log("brainstorming 0.1.2-alekgreen.1");
+    console.log("brainstorming " + BUILD);
     return;
   }
   if (args.includes("--agents")) {

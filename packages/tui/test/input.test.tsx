@@ -23,7 +23,7 @@ describe("input", () => {
     stdin.write("hello");
     stdin.write("\r");
     await flush();
-    expect(lastFrame()!).toContain("No target");
+    expect(lastFrame()!).toContain("Добавь @имя");
     stdin.write("@claude hi");
     stdin.write("\r");
     await flush();
@@ -35,14 +35,28 @@ it("recalls a previous line and restores an unsent draft", async () => {
   const room = new Room({ transcript: new TranscriptStore(), adapters: [] });
   const { stdin, lastFrame } = render(<App room={room} />);
   await flush();
-  stdin.write("мяу");
+  stdin.write("/help");
   stdin.write("\r");
   await flush();
   stdin.write("черновик");
   stdin.write("\x1b[A");
   await flush();
-  expect(lastFrame()).toContain("мяу");
+  expect(lastFrame()).toContain("/help");
   stdin.write("\x1b[B");
   await flush();
   expect(lastFrame()).toContain("черновик");
+});
+
+it("edits in the middle, handles multiline and completes slash commands", async () => {
+  const room = new Room({ transcript: new TranscriptStore(), adapters: [new FakeAdapter("cat", {defaultReply:"ok"})] });
+  await room.start(CTX);
+  const { stdin, lastFrame } = render(<App room={room} />);
+  await flush();
+  for (const input of ["@cat мям", "\x1b[D", "у", "\x05", "\n", "кот", "\r"]) stdin.write(input);
+  await flush();
+  expect(room.transcript.all()[0]?.content).toBe("@cat мяум\nкот");
+  stdin.write("/too");
+  stdin.write("\t");
+  await flush();
+  expect(lastFrame()).toContain("/tools ");
 });

@@ -14,6 +14,13 @@ The CLI entry is `apps/cli/dist/index.js`. Rebuild after edits. Use `--version` 
 
 ## Chat
 
+The header shows the fork build and the working directory. A sidebar appears at 104 columns and 23 rows. Smaller terminals list participants under the header.
+
+- Press PgUp/PgDn to page through history, Esc to return to recent replies.
+- Use Ctrl+J for a new line, Enter to send, Tab to complete an agent or command, and Ctrl+A/E to jump to the beginning/end of the draft.
+- Toggle tool activity with /tools. The underlying log stays intact.
+
+
 - The input shows recipients for messages without mentions. A new mention overrides them.
 - ↑ and ↓ recall this run's inputs. ↓ past the newest input restores your draft. Ctrl+U clears the line.
 - Tool activity remains in the room log. Start with `--verbose` to display it.

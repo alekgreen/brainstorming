@@ -83,6 +83,12 @@ importers:
       react:
         specifier: ^19.0.0
         version: 19.2.7
+      string-width:
+        specifier: 7.2.0
+        version: 7.2.0
+      wrap-ansi:
+        specifier: 9.0.2
+        version: 9.0.2
     devDependencies:
       '@types/react':
         specifier: ^19.0.0

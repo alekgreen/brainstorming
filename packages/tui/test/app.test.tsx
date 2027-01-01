@@ -18,7 +18,26 @@ describe("App", () => {
     await flush();
     const frame = lastFrame()!;
     expect(frame).toContain("claude"); // status bar
-    expect(frame).toContain("[user]"); // finalized user message
+    expect(frame).toContain("Вы"); // finalized user message
     expect(frame).toContain("hello human"); // agent reply
   });
+});
+
+it("keeps the composer and team visible when paging through older replies", async () => {
+  const transcript = new TranscriptStore();
+  for (let n = 0; n < 30; n++) transcript.append({
+    id: String(n), ts: 1, author: "glimmer", content: "line-" + n, kind: "chat", mentions: [],
+  });
+  const room = new Room({ transcript, adapters: [new FakeAdapter("glimmer", { defaultReply: "ok" })] });
+  const { stdin, lastFrame } = render(<App room={room} />);
+  await flush();
+  expect(lastFrame()).toContain("line-29");
+  stdin.write("\x1b[5~");
+  await flush();
+  expect(lastFrame()).not.toContain("line-29");
+  expect(lastFrame()).toContain("Сообщение");
+  expect(lastFrame()).toContain("glimmer");
+  stdin.write("\x1b[6~");
+  await flush();
+  expect(lastFrame()).toContain("line-29");
 });
