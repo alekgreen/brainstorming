@@ -53,6 +53,8 @@ export type AgentEvent =
   | { type: "error"; error: AdapterError };
 
 export interface PromptInput {
+  /** A general room message without an explicit mention. */
+  optionalReply?: boolean;
   /** Messages the agent has not seen yet, excluding the addressed message and its own. */
   digest: ChatMessage[];
   /** The message that triggered this prompt. */

@@ -1,4 +1,5 @@
 import {
+  ROOM_PROMPT, PASS,
   type AdapterContext,
   type AgentAdapter,
   type AgentEvent,
@@ -99,7 +100,8 @@ export class OllamaAdapter implements AgentAdapter {
     try {
       if (!this.#client) throw new Error("OllamaAdapter.start was not called");
       for (const m of input.digest) this.#history.push(this.#toMessage(m));
-      this.#history.push(this.#toMessage(input.addressed));
+      const addressed = this.#toMessage(input.addressed);
+      this.#history.push(addressed);
 
       const onAbort = () => this.#client?.abort();
       if (signal.aborted) return;
@@ -109,7 +111,9 @@ export class OllamaAdapter implements AgentAdapter {
       try {
         const stream = await this.#client.chat({
           model: this.#model,
-          messages: [...this.#history], // snapshot: history keeps growing after this call
+          messages: input.optionalReply
+            ? [...this.#history.slice(0, -1), { ...addressed, content: ROOM_PROMPT + "\n" + addressed.content }]
+            : [...this.#history],
           stream: true,
         });
         for await (const chunk of stream) {
@@ -128,7 +132,9 @@ export class OllamaAdapter implements AgentAdapter {
       }
 
       if (signal.aborted) return;
-      if (acc.trim()) this.#history.push({ role: "assistant", content: acc });
+      if (acc.trim() && !(input.optionalReply && acc.trim() === PASS)) {
+        this.#history.push({ role: "assistant", content: acc });
+      }
       yield { type: "done", finalText: acc };
     } finally {
       release();

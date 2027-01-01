@@ -1,3 +1,4 @@
+import { mouseDelta } from "../mouse.js";
 import stringWidth from "string-width";
 import { mint, slate } from "../theme.js";
 import React, { useRef, useState } from "react";
@@ -26,10 +27,11 @@ function completions(value: string, roster: string[]) {
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const chars = (text: string) => Array.from(segmenter.segment(text), s => s.segment);
 
-export function ChatInput({ roster, width, onSubmit, onChange, disabled }: {
+export function ChatInput({ roster, width, onSubmit, onChange, disabled, readingHistory }: {
   roster: string[];
   width: number;
   disabled: boolean;
+  readingHistory: boolean;
   onSubmit: (line: string) => boolean;
   onChange: (line: string) => void;
 }) {
@@ -45,6 +47,7 @@ export function ChatInput({ roster, width, onSubmit, onChange, disabled }: {
   }
 
   useInput((input, key) => {
+    if (mouseDelta(input) !== undefined || (key.end && readingHistory)) return;
     const { left, right } = current.current;
     const value = left + right;
     if (input === "\n" || (key.return && (key.shift || key.meta))) return edit(left + "\n", right);

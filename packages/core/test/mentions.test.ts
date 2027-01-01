@@ -19,6 +19,11 @@ describe("parseMentions", () => {
     expect(parseMentions("@all thoughts?", ROSTER)).toEqual(ROSTER);
   });
 
+  it("keeps a direct recipient before sentence punctuation", () => {
+    expect(parseMentions("@codex: hello", ROSTER)).toEqual(["codex"]);
+    expect(parseMentions("thanks @ollama:qwen.", ["ollama:qwen"])).toEqual(["ollama:qwen"]);
+  });
+
   it("returns empty array when no mentions", () => {
     expect(parseMentions("no mentions here", ROSTER)).toEqual([]);
   });

@@ -107,3 +107,13 @@ describe("OllamaAdapter", () => {
     ]);
   });
 });
+
+it("does not retain the optional reply instruction or silent response in Glimmer history", async () => {
+  const { client, state } = fakeClient(["[PASS]"]);
+  const adapter = new OllamaAdapter("glimmer", { model: "m", client });
+  await adapter.start({ workspaceDir: "/tmp", persona: "" });
+  await drain(adapter.prompt({ ...input("hello"), optionalReply: true }, new AbortController().signal));
+  expect(state.lastMessages.at(-1)?.content).toContain("[PASS]");
+  await drain(adapter.prompt(input("@glimmer hi"), new AbortController().signal));
+  expect(state.lastMessages.map(m => m.content)).toEqual(["[user]: hello", "[user]: @glimmer hi"]);
+});

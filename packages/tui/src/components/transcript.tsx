@@ -35,10 +35,10 @@ export function Transcript({ rows, width, height, anchor }: {
   if (page[0]?.kind === "body" && page[1]?.kind === "body" && height > 2) {
     page[0] = { kind: "head", text: "↑ продолжение", author: page[0].author };
   }
-  return <Box flexDirection="column" width={width} height={height} overflow="hidden">
+  return <Box flexDirection="column" width={width} height={height} overflow="hidden" justifyContent={rows.length ? "flex-end" : "center"}>
     {!rows.length && <Box flexDirection="column" marginTop={1} marginLeft={1}>
       <Text bold color={mint}>С чего начнём?</Text>
-      <Text wrap="truncate-end">Напиши <Text color={mint}>@all</Text> всей команде или выбери агента через <Text bold>@</Text>.</Text>
+      <Text wrap="truncate-end">Пиши всем или укажи <Text color={mint}>@имя</Text>.</Text>
     </Box>}
     {page.map(({ author, text, kind }, i) => {
       const color = authorColor(author);

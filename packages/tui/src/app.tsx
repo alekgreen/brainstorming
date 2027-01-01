@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text, useApp, useInput, useStdout } from "ink";
-import { parseMentions, type ChatMessage, type PermissionDecision, type Room } from "@brainstorming/core";
+import { mouseDelta } from "./mouse.js";
+import { parseMentions, resolveTargets, type ChatMessage, type PermissionDecision, type Room } from "@brainstorming/core";
 import { useRoom, type PermissionPrompt } from "./use-room.js";
 import { feedRows, Transcript } from "./components/transcript.js";
 import { StatusBar, Team } from "./components/status-bar.js";
@@ -33,11 +34,12 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
   }, [stdout]);
 
   const explicit = parseMentions(draft, room.roster);
-  const targets = explicit.length ? explicit : room.stickyTargets;
+  const targets = resolveTargets({ mentions: explicit, roster: room.roster });
   const wide = width >= 104 && height >= 23;
   const feedWidth = width - (wide ? 26 : 0);
   const inputExtra = Math.min(2, draft.split("\n").length - 1);
-  const feedHeight = Math.max(3, height - 7 - inputExtra);
+  const gap = height >= 14 ? 1 : 0;
+  const feedHeight = Math.max(3, height - 7 - inputExtra - gap);
   const messages = useMemo(() => view.messages.filter(m => showTools || m.kind !== "activity"), [view.messages, showTools]);
   const history = useMemo(() => feedRows(messages, feedWidth), [messages, feedWidth]);
   const live = [...view.live].map(([author, text]): ChatMessage => ({
@@ -45,9 +47,12 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
   }));
   const rows = live.length ? history.concat(feedRows(live, feedWidth)) : history;
   const count = useMemo(() => messages.filter(m => m.kind === "chat").length, [messages]);
-  const scroll = (direction: number) => {
-    const next = (anchor ?? rows.length) + direction * (feedHeight - 1);
-    setAnchor(rows.length <= feedHeight || next >= rows.length ? null : Math.max(feedHeight, next));
+  // null follows the latest streamed row. A fixed end row keeps history still.
+  const scroll = (delta: number) => {
+    setAnchor(previous => {
+      const next = (previous ?? rows.length) + delta;
+      return rows.length <= feedHeight || next >= rows.length ? null : Math.max(feedHeight, next);
+    });
   };
   const answer = (card: PermissionPrompt, decision: PermissionDecision) => {
     setAnswered(prev => [...prev, card]);
@@ -55,18 +60,24 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
   };
 
   useInput((input, key) => {
-    if (key.pageUp || key.pageDown) return scroll(key.pageUp ? -1 : 1);
-    if (key.escape) {
-      if (activeCard) answer(activeCard, "deny");
-      else if (anchor !== null) setAnchor(null);
-      else if (localNotice) setLocalNotice(null);
-      else room.interrupt();
-      return;
-    }
     if (activeCard) {
       if (input === "i") answer(activeCard, "allow-once");
       else if (input === "o") answer(activeCard, "allow-session");
-      else if (input === "r") answer(activeCard, "deny");
+      else if (input === "r" || key.escape) answer(activeCard, "deny");
+      return;
+    }
+    const wheel = mouseDelta(input);
+    if (wheel !== undefined) {
+      if (wheel) scroll(wheel);
+      return;
+    }
+    if (key.pageUp || key.pageDown) return scroll((key.pageUp ? -1 : 1) * (feedHeight - 1));
+    if (key.end && anchor !== null) return setAnchor(null);
+    if (key.escape) {
+      if (anchor !== null) setAnchor(null);
+      else if (localNotice) setLocalNotice(null);
+      else room.interrupt();
+      return;
     }
   });
 
@@ -93,8 +104,8 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
         break;
       case "unknown": setLocalNotice("Неизвестная команда /" + cmd.name + "   /help"); break;
       case "message":
-        if (!room.stickyTargets.length && !parseMentions(line, room.roster).length) {
-          setLocalNotice("Добавь @имя или @all к сообщению");
+        if (!room.roster.length) {
+          setLocalNotice("Нет участников");
           return false;
         }
         void room.sendUserMessage(cmd.content);
@@ -102,20 +113,21 @@ export function App({ room, title = "brainstorming", verbose = false, onDecide }
     return true;
   }
 
-  const targetLabel = !targets.length ? "@имя или @all" : targets.map(n => "@" + n).join(" ");
+  const targetLabel = !explicit.length ? "Всем" : targets.map(n => "@" + n).join(" ");
   const notice = localNotice ?? view.notice;
   return <Box flexDirection="column" width={width}>
     <StatusBar title={title} statuses={view.statuses} wide={wide} count={count} width={width} />
-    <Box>
-      <Transcript rows={rows} width={feedWidth} height={feedHeight} anchor={anchor} />
-      {wide && <Team statuses={view.statuses} targets={targets} height={feedHeight} />}
-    </Box>
-    {activeCard ? <PermissionCard prompt={activeCard} /> : <>
+    {activeCard ? <PermissionCard key={activeCard.agent + activeCard.request.id}
+      prompt={activeCard} width={width} height={height - 3} /> : <>
+      <Box marginBottom={gap}>
+        <Transcript rows={rows} width={feedWidth} height={feedHeight} anchor={anchor} />
+        {wide && <Team statuses={view.statuses} targets={targets} height={feedHeight} />}
+      </Box>
       <Text color={notice ? "yellow" : slate} wrap="truncate-end">
-        {anchor !== null ? "↑ История   ·   Esc к новым сообщениям" : notice ??
+        {anchor !== null ? "↓ К последним · End или Esc" : notice ??
           (wide ? "  Enter отправить   Ctrl+J новая строка   Ctrl+U очистить   /tools журнал" : "→ " + targetLabel + "   ·   /help")}
       </Text>
     </>}
-    <ChatInput disabled={!!activeCard} roster={room.roster} width={width} onSubmit={handleSubmit} onChange={setDraft} />
+    <ChatInput readingHistory={anchor !== null} disabled={!!activeCard} roster={room.roster} width={width} onSubmit={handleSubmit} onChange={setDraft} />
   </Box>;
 }

@@ -16,12 +16,13 @@ The CLI entry is `apps/cli/dist/index.js`. Rebuild after edits. Use `--version` 
 
 The header shows the fork build and the working directory. A sidebar appears at 104 columns and 23 rows. Smaller terminals list participants under the header.
 
-- Press PgUp/PgDn to page through history, Esc to return to recent replies.
+- Use the wheel or PgUp/PgDn to pause following replies and read history. Press End or Esc, scroll to the bottom or send a message to follow new replies again.
+- Interactive terminals use a separate screen. To select text while mouse reporting is active, hold Shift in terminals that support it.
 - Use Ctrl+J for a new line, Enter to send, Tab to complete an agent or command, and Ctrl+A/E to jump to the beginning/end of the draft.
 - Toggle tool activity with /tools. The underlying log stays intact.
 
 
-- The input shows recipients for messages without mentions. A new mention overrides them.
+- Plain messages go to everyone. Each agent can silently pass. An explicit mention applies to that message alone. Use @all when you want to explicitly call the whole team.
 - ↑ and ↓ recall this run's inputs. ↓ past the newest input restores your draft. Ctrl+U clears the line.
 - Tool activity remains in the room log. Start with `--verbose` to display it.
 - Errors appear once in the conversation. A complete but silent Glimmer turn is allowed.

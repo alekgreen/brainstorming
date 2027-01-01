@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import React from "react";
-import { render } from "ink";
+import { renderChat } from "./terminal.js";
 import { buildPersona, Room, RoomStore, type RoomParticipant } from "@brainstorming/core";
 import { App } from "@brainstorming/tui";
 import { buildAgents } from "./agents.js";
@@ -72,10 +72,9 @@ export async function runLive(workspace: string): Promise<void> {
   const decisionsPath = join(workspace, "DECISIONS.md");
   const onDecide = (text: string) => appendFileSync(decisionsPath, `- ${new Date().toISOString()} — ${text}\n`);
 
-  const instance = render(
+  await renderChat(
     React.createElement(App, { room, verbose: process.argv.includes("--verbose"), title: `brainstorming — ${workspace}`, onDecide }),
   );
-  await instance.waitUntilExit();
 
   // Persist native session ids so the next run resumes each backend.
   const participants: RoomParticipant[] = [];

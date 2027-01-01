@@ -45,7 +45,7 @@ consult, and the whole group converges — with you holding the remote.
 ## Features
 
 - **One shared conversation** — every agent reads the same transcript, so context is never re-pasted.
-- **@-mention routing** — `@codex build the parser`, `@all what do you think?`, or just keep talking to whoever answered last (sticky targets).
+- **@-mention routing** — `@codex build the parser`, `@all what do you think?`, or send a plain message to the room and let agents decide whether to reply.
 - **Agent-to-agent consultation** — an agent can `@claude` another for a second opinion, bounded by a per-message **round budget** so loops can't burn your quota. Out of budget? `/continue` or let it rest.
 - **Real work, with your approval** — Claude and Codex tool actions surface as a single **permission card** in the TUI; you press `i` / `o` / `r` to allow / allow-for-session / deny.
 - **Persistent & resumable** — the transcript and each backend's native session are saved under `.brainstorming/`; reopen the room and everyone remembers.
@@ -105,7 +105,7 @@ In the chat:
 ```
 
 - The **transcript** (`.brainstorming/room.jsonl`) is the single source of truth; every agent is briefed from it, so any one can be restarted and re-briefed.
-- The **router** delivers each message to its `@mentioned` targets (or the previous ones), and `@all` fans out in parallel.
+- The **router** delivers each message to its `@mentioned` targets. Plain user messages reach the whole room with optional replies.
 - The **cascade engine** lets agents mention each other, bounded by the round budget, with `/continue` and `Esc` in your hands.
 - Each agent is a thin **adapter** behind one interface — streaming text, tool activity, permission requests, and session resume — so new backends slot in without touching the core.
 

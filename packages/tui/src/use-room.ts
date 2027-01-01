@@ -38,7 +38,7 @@ export function useRoom(room: Room): RoomView {
           // Re-read the transcript (the source of truth) so no message is lost
           // even if an earlier event fired before this listener registered.
           setMessages([...room.transcript.all()]);
-          if (ev.message.author !== "user" && ev.message.author !== "system") {
+          if (ev.message.kind === "chat" && ev.message.author !== "user") {
             setLive((prev) => {
               const next = new Map(prev);
               next.delete(ev.message.author);

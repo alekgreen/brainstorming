@@ -1,5 +1,5 @@
 import React from "react";
-import { render } from "ink";
+import { renderChat } from "./terminal.js";
 import { Room, TranscriptStore } from "@brainstorming/core";
 import { App, BUILD } from "@brainstorming/tui";
 import { demoAdapters } from "./demo.js";
@@ -47,7 +47,7 @@ async function main(): Promise<void> {
       roundBudget: Number.isInteger(budget) && budget > 0 ? budget : 3,
     });
     await room.start({ workspaceDir: process.cwd(), persona: "" });
-    render(React.createElement(App, { room, title: "brainstorming (demo)" }));
+    await renderChat(React.createElement(App, { room, title: "brainstorming (demo)" }));
     return;
   }
 

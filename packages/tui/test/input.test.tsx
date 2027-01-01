@@ -14,7 +14,7 @@ describe("input", () => {
     expect(suggestions("plain text", ["claude"])).toEqual([]);
   });
 
-  it("typed message reaches the room; needs-target notice appears without a mention", async () => {
+  it("sends plain text immediately to the whole room", async () => {
     const claude = new FakeAdapter("claude", { defaultReply: "yo" });
     const room = new Room({ transcript: new TranscriptStore(), adapters: [claude] });
     await room.start(CTX);
@@ -23,7 +23,9 @@ describe("input", () => {
     stdin.write("hello");
     stdin.write("\r");
     await flush();
-    expect(lastFrame()!).toContain("Добавь @имя");
+    expect(lastFrame()!).toContain("yo");
+    expect(claude.lastInput?.addressed.content).toBe("hello");
+    expect(lastFrame()).toContain("Всем");
     stdin.write("@claude hi");
     stdin.write("\r");
     await flush();

@@ -28,3 +28,10 @@ describe("renderPrompt", () => {
     expect(text).toBe(["[You are addressed]", "[user]: hello"].join("\n"));
   });
 });
+
+it("makes room participation optional without changing the user's message", () => {
+  const text = renderPrompt({ digest: [], addressed: msg("user", "hello"), optionalReply: true });
+  expect(text).toContain("[PASS]");
+  expect(text).not.toContain("[You are addressed]");
+  expect(text.endsWith("[user]: hello")).toBe(true);
+});

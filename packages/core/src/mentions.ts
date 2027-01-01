@@ -10,7 +10,8 @@ export function parseMentions(content: string, roster: string[]): string[] {
   const known = new Set(roster.map((n) => n.toLowerCase()));
   const found: string[] = [];
   for (const match of content.matchAll(MENTION_RE)) {
-    const name = match[1].toLowerCase();
+    const token = match[1].toLowerCase();
+    const name = known.has(token) ? token : token.replace(/[.:]+$/, "");
     if (name === ALL_MENTION) return [...roster];
     if (known.has(name) && !found.includes(name)) found.push(name);
   }

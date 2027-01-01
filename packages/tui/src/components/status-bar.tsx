@@ -47,8 +47,8 @@ export function Team({ statuses, targets, height }: {
     </Box>
     <Box flexDirection="column" marginTop={1}>
       <Text color={slate} bold>КОМУ</Text>
-      <Text color={mint}>{!targets.length ? "@имя или @all" : targets.length === statuses.size && statuses.size > 1
-        ? "@all" : targets.map(n => "@" + n).join(" ")}</Text>
+      <Text color={mint}>{!targets.length ? "—" : targets.length === statuses.size
+        ? "Всем" : targets.map(n => "@" + n).join(" ")}</Text>
     </Box>
     {height >= statuses.size + 14 && <Box flexGrow={1} justifyContent="flex-end" flexDirection="column">
       <Text color={slate} bold>КЛАВИШИ</Text>

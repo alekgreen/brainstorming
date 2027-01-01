@@ -9,6 +9,7 @@ import type {
   PermissionRequest,
 } from "./types.js";
 import { parseMentions } from "./mentions.js";
+import { PASS } from "./prompt.js";
 import { resolveTargets } from "./router.js";
 import { TranscriptStore } from "./transcript.js";
 
@@ -45,7 +46,6 @@ export class Room {
   #transcript: TranscriptStore;
   #adapters = new Map<string, AgentAdapter>();
   #cursors = new Map<string, number>();
-  #sticky: string[] = [];
   #listeners = new Set<(ev: RoomEvent) => void>();
   #roundBudget: number;
   #abort: AbortController | null = null;
@@ -63,9 +63,6 @@ export class Room {
 
   get roster(): string[] {
     return [...this.#adapters.keys()];
-  }
-  get stickyTargets(): string[] {
-    return [...this.#sticky];
   }
   get pendingMentions(): PendingMention[] {
     return [...this.#pending];
@@ -99,9 +96,8 @@ export class Room {
 
   async sendUserMessage(content: string): Promise<SendResult> {
     const mentions = parseMentions(content, this.roster);
-    const targets = resolveTargets({ mentions, sticky: this.#sticky });
+    const targets = resolveTargets({ mentions, roster: this.roster });
     if (targets.length === 0) return { status: "needs-target" };
-    this.#sticky = targets;
     const msg = this.#append("user", content, "chat", targets);
     await this.#runCascade([{ to: targets, message: msg }]);
     return { status: "sent" };
@@ -204,15 +200,21 @@ export class Room {
     this.#cursors.set(agentName, snapshot.length);
 
     this.#status(agentName, "thinking");
+    const optionalReply = addressed.author === "user" && !parseMentions(addressed.content, this.roster).length;
+    let streamed = false;
     let acc = "";
     let final: string | null = null;
     try {
-      for await (const ev of adapter.prompt({ digest, addressed }, signal)) {
+      for await (const ev of adapter.prompt({ digest, addressed, optionalReply }, signal)) {
         switch (ev.type) {
-          case "text-delta":
+          case "text-delta": {
             acc += ev.text;
-            this.#emit({ type: "stream-delta", agent: agentName, text: ev.text });
+            // Hold only a possible pass marker so it never flashes in the UI.
+            if (optionalReply && !streamed && PASS.startsWith(acc.trim())) break;
+            this.#emit({ type: "stream-delta", agent: agentName, text: streamed ? ev.text : acc });
+            streamed = true;
             break;
+          }
           case "activity":
             this.#append(agentName, `▸ ${ev.activity.title}`, "activity", []);
             break;
@@ -250,7 +252,7 @@ export class Room {
     // An interrupted delivery leaves a partial reply we must not commit as finished.
     if (signal.aborted) return null;
     const text = (final ?? acc).trim();
-    if (!text) return null;
+    if (!text || (optionalReply && text === PASS)) return null;
     const mentions = parseMentions(text, this.roster).filter((n) => n !== agentName);
     return this.#append(agentName, text, "chat", mentions);
   }

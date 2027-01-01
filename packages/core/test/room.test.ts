@@ -11,12 +11,17 @@ function makeRoom(adapters: FakeAdapter[], roundBudget = 3) {
 }
 
 describe("Room user wave", () => {
-  it("returns needs-target when there is no mention and no sticky", async () => {
-    const { room } = makeRoom([new FakeAdapter("claude")]);
+  it("broadcasts the first plain message and lets agents pass silently", async () => {
+    const quiet = new FakeAdapter("claude", { defaultReply: "[PASS]" });
+    const active = new FakeAdapter("codex", { defaultReply: "hi" });
+    const { room, events } = makeRoom([quiet, active]);
     await room.start(CTX);
     const res = await room.sendUserMessage("hello there");
-    expect(res).toEqual({ status: "needs-target" });
-    expect(room.roster).toEqual(["claude"]);
+    expect(res).toEqual({ status: "sent" });
+    expect(quiet.lastInput?.optionalReply).toBe(true);
+    expect(active.lastInput?.optionalReply).toBe(true);
+    expect(room.transcript.all().map(m => m.content)).toEqual(["hello there", "hi"]);
+    expect(events.some(e => e.type === "stream-delta" && e.agent === "claude")).toBe(false);
   });
 
   it("delivers to the mentioned agent and appends its reply", async () => {
@@ -32,16 +37,18 @@ describe("Room user wave", () => {
     ]);
   });
 
-  it("sticky: un-mentioned follow-up goes to the previous targets", async () => {
+  it("returns to the full roster immediately after an explicit mention", async () => {
     const claude = new FakeAdapter("claude", { defaultReply: "yes" });
     const codex = new FakeAdapter("codex", { defaultReply: "nope" });
     const { room, events } = makeRoom([claude, codex]);
     await room.start(CTX);
     await room.sendUserMessage("@claude first");
+    expect(claude.lastInput?.optionalReply).toBe(false);
+    expect(codex.lastInput).toBeNull();
     await room.sendUserMessage("and again");
     const authors = events.flatMap((e) => (e.type === "message" ? [e.message.author] : []));
-    expect(authors).toEqual(["user", "claude", "user", "claude"]);
-    expect(room.stickyTargets).toEqual(["claude"]);
+    expect(authors).toEqual(["user", "claude", "user", "claude", "codex"]);
+    expect(codex.lastInput?.optionalReply).toBe(true);
   });
 
   it("@all prompts every agent and digest carries missed messages", async () => {
