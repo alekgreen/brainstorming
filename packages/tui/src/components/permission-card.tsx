@@ -17,7 +17,7 @@ export function PermissionCard({ prompt }: { prompt: PermissionPrompt }) {
       </Text>
       <Text dimColor>{prompt.request.preview}</Text>
       <Text>
-        <Text color="green">[i]</Text> allow once <Text color="green">[o]</Text> allow for session{" "}
+        <Text color="green">[i]</Text> allow once <Text color="green">[o]</Text> allow similar requests this session{" "}
         <Text color="red">[r]</Text> deny
       </Text>
     </Box>

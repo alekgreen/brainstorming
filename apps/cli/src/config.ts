@@ -16,7 +16,14 @@ export const ConfigSchema = z.object({
   agents: z
     .object({
       claude: AgentConfigSchema.default({ enabled: true }),
-      codex: AgentConfigSchema.default({ enabled: true }),
+      glimmer: AgentConfigSchema.extend({
+        host: z.string().min(1),
+        model: z.string().min(1),
+        workspace: z.string().min(1),
+      }).optional(),
+      codex: AgentConfigSchema.extend({
+        approvalsReviewer: z.enum(["user", "auto_review"]).optional(),
+      }).default({ enabled: true }),
       antigravity: AgentConfigSchema.default({ enabled: true }),
       ollama: AgentConfigSchema.default({ enabled: true }),
     })
@@ -36,15 +43,11 @@ export function configPath(): string {
   return join(base, "brainstorming", "config.json");
 }
 
-/** Load global config, creating a default file on first run. Invalid files fall back to defaults. */
+/** Load global config, creating a default file on first run. Never overwrite a broken config. */
 export function loadConfig(): Config {
   const path = configPath();
   if (existsSync(path)) {
-    try {
-      return ConfigSchema.parse(JSON.parse(readFileSync(path, "utf8")));
-    } catch {
-      // fall through and rewrite defaults
-    }
+    return ConfigSchema.parse(JSON.parse(readFileSync(path, "utf8")));
   }
   const defaults = ConfigSchema.parse({});
   mkdirSync(dirname(path), { recursive: true });

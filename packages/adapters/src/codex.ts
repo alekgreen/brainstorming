@@ -25,6 +25,7 @@ export type CodexSandboxMode = "read-only" | "workspace-write" | "danger-full-ac
 
 export interface CodexOptions {
   model?: string;
+  approvalsReviewer?: "user" | "auto_review";
   approvalPolicy?: CodexApprovalPolicy;
   sandbox?: CodexSandboxMode;
   /** Path to the codex binary (default: env CODEX_BIN, else "codex"). */
@@ -65,6 +66,7 @@ export class CodexAdapter implements AgentAdapter {
   #turn: TurnSink | null = null;
   readonly #bin: string;
   readonly #model?: string;
+  readonly #reviewer?: CodexOptions["approvalsReviewer"];
   readonly #approvalPolicy: CodexApprovalPolicy;
   readonly #sandbox: CodexSandboxMode;
   readonly #connect: CodexConnect;
@@ -75,6 +77,7 @@ export class CodexAdapter implements AgentAdapter {
   ) {
     this.#bin = opts.binPath ?? process.env.CODEX_BIN ?? "codex";
     this.#model = opts.model;
+    this.#reviewer = opts.approvalsReviewer;
     this.#approvalPolicy = opts.approvalPolicy ?? "on-request";
     this.#sandbox = opts.sandbox ?? "workspace-write";
     this.#connect = opts.connect ?? this.#defaultConnect;
@@ -149,7 +152,7 @@ export class CodexAdapter implements AgentAdapter {
           id: String(id),
           agent: this.name,
           action: method.includes("command") ? "run command" : "edit files",
-          preview: String(preview),
+          preview: [params.reason, String(preview)].filter(Boolean).join("\n"),
         },
         respond: (d) => this.#respond(id, { decision: DECISION_MAP[d] }),
       });
@@ -172,19 +175,23 @@ export class CodexAdapter implements AgentAdapter {
     });
     this.#notify("initialized", {});
 
+    const options: Json = {
+      cwd: this.#cwd,
+      developerInstructions: this.#persona,
+      ...(this.#reviewer && { approvalsReviewer: this.#reviewer }),
+    };
     if (this.#threadId) {
       try {
-        await this.#request("thread/resume", { threadId: this.#threadId });
+        await this.#request("thread/resume", { ...options, threadId: this.#threadId });
         return;
       } catch {
         this.#threadId = undefined; // fall through to a fresh thread
       }
     }
     const params: Json = {
-      cwd: this.#cwd,
+      ...options,
       approvalPolicy: this.#approvalPolicy,
       sandbox: this.#sandbox,
-      developerInstructions: this.#persona,
     };
     if (this.#model) params.model = this.#model;
     const res = await this.#request("thread/start", params);

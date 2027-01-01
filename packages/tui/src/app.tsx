@@ -12,10 +12,12 @@ import { HELP_TEXT, parseCommand } from "./commands.js";
 export function App({
   room,
   title = "brainstorming",
+  verbose = false,
   onDecide,
 }: {
   room: Room;
   title?: string;
+  verbose?: boolean;
   onDecide?: (text: string) => void;
 }) {
   const view = useRoom(room);
@@ -70,7 +72,7 @@ export function App({
         case "message":
           void room.sendUserMessage(cmd.content).then((res) => {
             if (res.status === "needs-target") {
-              setLocalNotice("No target: mention someone, e.g. @claude or @all.");
+              setLocalNotice("No target. Press ↑ to recall your message and add @name or @all.");
             }
           });
       }
@@ -79,13 +81,18 @@ export function App({
   );
 
   const notice = localNotice ?? view.notice;
+  const targets = room.stickyTargets;
+  const destination = targets.length ? "→ " + targets.map(n => "@" + n).join(" ") : "Choose @name or @all";
+  const visible = React.useMemo(() => verbose ? view.messages :
+    view.messages.filter(m => m.kind !== "activity"), [view.messages, verbose]);
   return (
     <Box flexDirection="column">
       <StatusBar title={title} statuses={view.statuses} />
-      <Transcript messages={view.messages} />
+      <Transcript messages={visible} />
       <LiveBlocks live={view.live} />
       {activeCard ? <PermissionCard prompt={activeCard} /> : null}
       {notice ? <Text color="yellow">{notice}</Text> : null}
+      <Text dimColor>{destination}  ·  ↑↓ history  ·  Tab complete  ·  Esc stop  ·  /help</Text>
       <ChatInput roster={room.roster} onSubmit={handleSubmit} disabled={activeCard !== null} />
     </Box>
   );

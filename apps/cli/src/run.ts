@@ -6,7 +6,7 @@ import { render } from "ink";
 import { buildPersona, Room, RoomStore, type RoomParticipant } from "@brainstorming/core";
 import { App } from "@brainstorming/tui";
 import { buildAgents } from "./agents.js";
-import { configPath, loadConfig, type AgentName } from "./config.js";
+import { configPath, loadConfig, type Config, type AgentName } from "./config.js";
 
 function isGitRepo(dir: string): boolean {
   try {
@@ -17,6 +17,15 @@ function isGitRepo(dir: string): boolean {
   }
 }
 
+export function roomAgents(config: Config, notes: string[], workspace: string) {
+  let adapters = buildAgents(config, notes, workspace);
+  if (!isGitRepo(workspace) && adapters.some((a) => a.name === "codex")) {
+    adapters = adapters.filter((a) => a.name !== "codex");
+    notes.push("codex disabled: workspace is not a git repository (run `git init` to enable it).");
+  }
+  return adapters;
+}
+
 /** Wire the enabled real adapters into a room bound to `workspace`, then run the TUI. */
 export async function runLive(workspace: string): Promise<void> {
   const config = loadConfig();
@@ -25,11 +34,7 @@ export async function runLive(workspace: string): Promise<void> {
   const meta = store.loadMeta();
   const notes: string[] = [];
 
-  let adapters = buildAgents(config, notes);
-  if (!isGitRepo(workspace) && adapters.some((a) => a.name === "codex")) {
-    adapters = adapters.filter((a) => a.name !== "codex");
-    notes.push("codex disabled: workspace is not a git repository (run `git init` to enable it).");
-  }
+  const adapters = roomAgents(config, notes, workspace);
   if (adapters.length === 0) {
     console.error(`No agents available. Edit ${configPath()} to enable agents, then retry.`);
     process.exit(1);
@@ -56,7 +61,7 @@ export async function runLive(workspace: string): Promise<void> {
           extra: config.agents[adapter.name as AgentName]?.personaExtra,
         }),
         savedSessionId: savedSessions.get(adapter.name),
-        transcript: priorMessages,
+        transcript: adapter.name === "glimmer" ? priorMessages.filter(m => m.kind === "chat") : priorMessages,
       }),
     ),
   );
@@ -68,7 +73,7 @@ export async function runLive(workspace: string): Promise<void> {
   const onDecide = (text: string) => appendFileSync(decisionsPath, `- ${new Date().toISOString()} — ${text}\n`);
 
   const instance = render(
-    React.createElement(App, { room, title: `brainstorming — ${workspace}`, onDecide }),
+    React.createElement(App, { room, verbose: process.argv.includes("--verbose"), title: `brainstorming — ${workspace}`, onDecide }),
   );
   await instance.waitUntilExit();
 

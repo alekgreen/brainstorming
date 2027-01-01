@@ -31,19 +31,36 @@ export function ChatInput({
     setValue(next);
   };
   const hints = suggestions(value, roster);
+  const history = useRef<string[]>([]);
+  const index = useRef(0);
+  const draft = useRef("");
 
   useInput(
     (input, key) => {
       if (key.return) {
         const line = valueRef.current.trim();
         if (line) {
+          if (history.current.at(-1) !== line) history.current.push(line);
+          if (history.current.length > 100) history.current.shift();
+          index.current = history.current.length;
           setVal("");
           onSubmit(line);
         }
         return;
       }
+      if (key.upArrow || key.downArrow) {
+        const end = history.current.length;
+        if (index.current === end) draft.current = valueRef.current;
+        index.current = Math.max(0, Math.min(end, index.current + (key.upArrow ? -1 : 1)));
+        setVal(history.current[index.current] ?? draft.current);
+        return;
+      }
+      if (key.ctrl && input === "u") {
+        setVal("");
+        return;
+      }
       if (key.backspace || key.delete) {
-        setVal(valueRef.current.slice(0, -1));
+        setVal(Array.from(valueRef.current).slice(0, -1).join(""));
         return;
       }
       if (key.tab) {

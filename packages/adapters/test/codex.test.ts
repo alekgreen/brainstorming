@@ -185,3 +185,21 @@ describe("CodexAdapter", () => {
     ]);
   });
 });
+
+it.each([undefined, "thr-99"])("passes the selected reviewer on start or resume (%s)", async savedSessionId => {
+  const { connect, state } = fakeCodex({ finalText: "ok" });
+  const adapter = new CodexAdapter("codex", { connect, approvalsReviewer: "auto_review" });
+  await adapter.start({ ...CTX, savedSessionId });
+  const method = savedSessionId ? "thread/resume" : "thread/start";
+  const params = state.sent.find(m => m.method === method)?.params;
+  expect(params).toMatchObject({ approvalsReviewer: "auto_review", developerInstructions: CTX.persona });
+  if (!savedSessionId) expect(params).toMatchObject({ approvalPolicy: "on-request", sandbox: "workspace-write" });
+});
+
+it("routes session approval through Codex without auto-accepting other actions", async () => {
+  const { connect, state } = fakeCodex({ approval: "command", finalText: "ok" });
+  const adapter = new CodexAdapter("codex", { connect });
+  await adapter.start(CTX);
+  await drain(adapter.prompt(INPUT, new AbortController().signal), "allow-session");
+  expect(state.approvalDecision).toBe("acceptForSession");
+});

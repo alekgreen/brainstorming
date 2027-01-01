@@ -30,3 +30,19 @@ describe("input", () => {
     expect(lastFrame()!).toContain("yo");
   });
 });
+
+it("recalls a previous line and restores an unsent draft", async () => {
+  const room = new Room({ transcript: new TranscriptStore(), adapters: [] });
+  const { stdin, lastFrame } = render(<App room={room} />);
+  await flush();
+  stdin.write("мяу");
+  stdin.write("\r");
+  await flush();
+  stdin.write("черновик");
+  stdin.write("\x1b[A");
+  await flush();
+  expect(lastFrame()).toContain("мяу");
+  stdin.write("\x1b[B");
+  await flush();
+  expect(lastFrame()).toContain("черновик");
+});

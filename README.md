@@ -1,3 +1,5 @@
+**Fork** · [Build, chat controls and local settings](FORK.md)
+
 <div align="center">
 
 <img src="https://raw.githubusercontent.com/aliildan/brainstorming/main/logo.png" alt="brainstorming" width="360" />

@@ -75,9 +75,6 @@ export function useRoom(room: Room): RoomView {
         case "budget-exhausted":
           setNotice("Round budget exhausted — /continue to let agents proceed.");
           break;
-        case "agent-error":
-          setNotice(`@${ev.agent} error: ${ev.error.message}`);
-          break;
       }
     });
   }, [room]);
