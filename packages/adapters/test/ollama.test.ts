@@ -117,3 +117,17 @@ it("does not retain the optional reply instruction or silent response in Glimmer
   await drain(adapter.prompt(input("@glimmer hi"), new AbortController().signal));
   expect(state.lastMessages.map(m => m.content)).toEqual(["[user]: hello", "[user]: @glimmer hi"]);
 });
+
+it("suppresses a fragmented pass on a direct Glimmer turn without retaining it", async () => {
+  const { client, state } = fakeClient([" [P", "AS", "S]", "\n"]);
+  const glimmer = new OllamaAdapter("glimmer", { model: "m", client });
+  const room = new Room({ transcript: new TranscriptStore(), adapters: [glimmer] });
+  const chunks: string[] = [];
+  room.on(e => { if (e.type === "stream-delta") chunks.push(e.text); });
+  await room.start({ workspaceDir: "/tmp", persona: "" });
+  await room.sendUserMessage("@glimmer hello");
+  await room.sendUserMessage("@glimmer thoughts?");
+  expect(chunks).toEqual([]);
+  expect(state.lastMessages.map(m => m.role)).toEqual(["user", "user"]);
+  expect(room.transcript.all().map(m => m.author)).toEqual(["user", "user"]);
+});

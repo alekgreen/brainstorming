@@ -1,3 +1,5 @@
+import { PASS } from "./prompt.js";
+
 /**
  * Build the identity + group-chat protocol preamble handed to each agent.
  * Kept vendor-neutral; adapters inject it however their backend allows
@@ -14,6 +16,10 @@ export function buildPersona(opts: { name: string; roster: string[]; extra?: str
     `Keep chat replies short and concrete. When you are asked to do real work, do it in the shared workspace.`,
     `Only speak when you are addressed or can add clear value — avoid repeating what others already said.`,
   ];
+  if (opts.name === "glimmer") {
+    lines.push("If you would only acknowledge, wait, or repeat another agent, output exactly " + PASS +
+      ". Never announce that you are waiting or staying silent.");
+  }
   const extra = opts.extra?.trim();
   if (extra) lines.push(extra);
   return lines.join("\n");

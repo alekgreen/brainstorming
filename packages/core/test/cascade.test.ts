@@ -91,3 +91,31 @@ describe("cascade engine", () => {
     ).toBe(true);
   });
 });
+
+it("keeps direct and agent-to-agent passes out of both the live stream and transcript", async () => {
+  const ask = new FakeAdapter("first", { defaultReply: "@second any ideas?" });
+  const pass = new FakeAdapter("second", { defaultReply: "  [PASS] \n" });
+  const room = new Room({ transcript: new TranscriptStore(), adapters: [ask, pass] });
+  const events: RoomEvent[] = [];
+  room.on(e => events.push(e));
+  await room.start(CTX);
+  await room.sendUserMessage("@first discuss");
+  expect(pass.lastInput?.addressed.author).toBe("first");
+  await room.sendUserMessage("@second anything else?");
+  expect(events.some(e => e.type === "stream-delta" && e.agent === "second")).toBe(false);
+  expect(room.transcript.all().map(m => m.author)).toEqual(["user", "first", "user"]);
+});
+
+it("keeps explanations of the marker and ignores handles quoted as code in replies", async () => {
+  const reply = "[PASS] means silent. Try `@all` or ```\n@second\n```";
+  const first = new FakeAdapter("first", { defaultReply: reply });
+  const second = new FakeAdapter("second");
+  const room = new Room({ transcript: new TranscriptStore(), adapters: [first, second] });
+  let streamed = "";
+  room.on(e => { if (e.type === "stream-delta") streamed += e.text; });
+  await room.start(CTX);
+  await room.sendUserMessage("@first explain");
+  expect(streamed).toBe(reply);
+  expect(room.transcript.all().at(-1)?.content).toBe(reply);
+  expect(second.lastInput).toBeNull();
+});

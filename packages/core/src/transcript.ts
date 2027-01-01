@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { PASS } from "./prompt.js";
 import type { ChatMessage } from "./types.js";
 
 /**
@@ -19,7 +20,11 @@ export class TranscriptStore {
     const store = new TranscriptStore(filePath);
     if (existsSync(filePath)) {
       for (const line of readFileSync(filePath, "utf8").split("\n")) {
-        if (line.trim()) store.#messages.push(JSON.parse(line) as ChatMessage);
+        if (!line.trim()) continue;
+        const m = JSON.parse(line) as ChatMessage;
+        // Older builds stored agent passes. Leave the append-only log untouched.
+        if (m.kind === "chat" && m.author !== "user" && m.author !== "system" && m.content.trim() === PASS) continue;
+        store.#messages.push(m);
       }
     }
     return store;

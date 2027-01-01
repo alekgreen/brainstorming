@@ -210,7 +210,7 @@ export class Room {
           case "text-delta": {
             acc += ev.text;
             // Hold only a possible pass marker so it never flashes in the UI.
-            if (optionalReply && !streamed && PASS.startsWith(acc.trim())) break;
+            if (!streamed && PASS.startsWith(acc.trim())) break;
             this.#emit({ type: "stream-delta", agent: agentName, text: streamed ? ev.text : acc });
             streamed = true;
             break;
@@ -252,8 +252,10 @@ export class Room {
     // An interrupted delivery leaves a partial reply we must not commit as finished.
     if (signal.aborted) return null;
     const text = (final ?? acc).trim();
-    if (!text || (optionalReply && text === PASS)) return null;
-    const mentions = parseMentions(text, this.roster).filter((n) => n !== agentName);
+    if (!text || text === PASS) return null;
+    // Quoting a handle as code in an agent reply should not start another wave.
+    const prose = text.replace(/```[\s\S]*?```|`[^`\n]+`/g, " ");
+    const mentions = parseMentions(prose, this.roster).filter((n) => n !== agentName);
     return this.#append(agentName, text, "chat", mentions);
   }
 }

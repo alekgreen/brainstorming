@@ -1,4 +1,4 @@
-export const BUILD = "0.1.2-alekgreen.4";
+export const BUILD = "0.1.2-alekgreen.5";
 export const mint = "#50E3BB";
 export const slate = "#8495AE";
 export const edge = "#475A76";

@@ -132,7 +132,7 @@ export class OllamaAdapter implements AgentAdapter {
       }
 
       if (signal.aborted) return;
-      if (acc.trim() && !(input.optionalReply && acc.trim() === PASS)) {
+      if (acc.trim() && acc.trim() !== PASS) {
         this.#history.push({ role: "assistant", content: acc });
       }
       yield { type: "done", finalText: acc };

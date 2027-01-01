@@ -33,3 +33,12 @@ describe("TranscriptStore", () => {
     expect(t.length).toBe(0);
   });
 });
+
+it("hides legacy agent pass markers but keeps user text and explanations", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "bs-")), "room.jsonl");
+  const log = new TranscriptStore(file);
+  log.append(msg("user", "[PASS]"));
+  log.append({ ...msg("skip", " [PASS] "), author: "codex" });
+  log.append({ ...msg("info", "About [PASS]"), author: "glimmer" });
+  expect(TranscriptStore.load(file).all().map(m => m.id)).toEqual(["user", "info"]);
+});
