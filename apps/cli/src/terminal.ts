@@ -16,7 +16,9 @@ export async function renderChat(element: ReactElement): Promise<void> {
   process.once("exit", restore);
   process.stdout.write(enter);
   try {
-    const instance = render(element, { incrementalRendering: true });
+    // Ink 6.8 incremental updates miss the trailing newline in a rows - 1 viewport.
+    // Repaint the frame so the old prompt and header cannot survive a cursor offset.
+    const instance = render(element);
     const stop = () => instance.unmount();
     process.once("SIGTERM", stop);
     process.once("SIGHUP", stop);
